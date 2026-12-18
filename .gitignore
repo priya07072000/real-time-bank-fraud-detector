@@ -1,0 +1,18 @@
+# Virtual environments & OS files
+trial/
+venv/
+.venv/
+.DS_Store
+
+# Python caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Raw large datasets (keep folder structure via .gitkeep)
+data/*.csv
+data/*.parquet
+
+# Local logs & env secrets
+*.log
+.env

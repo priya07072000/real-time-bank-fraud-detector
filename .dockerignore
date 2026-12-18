@@ -1,0 +1,8 @@
+trial/
+venv/
+.venv/
+__pycache__/
+.pytest_cache/
+data/
+.git/
+.DS_Store
