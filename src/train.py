@@ -62,32 +62,46 @@ FEATURES = [
 ]
 TARGET = "isFraud"
 
-# 5. Chronological split (first 80% train, last 20% test)
-split_idx = int(len(df) * 0.8)
-train_df, test_df = df.iloc[:split_idx], df.iloc[split_idx:]
+# 5. Chronological 3-way split: 70% Train, 15% Validation, 15% Test
+n = len(df)
+train_end = int(n * 0.70)
+val_end = int(n * 0.85)
+
+train_df = df.iloc[:train_end]
+val_df = df.iloc[train_end:val_end]
+test_df = df.iloc[val_end:]
 
 X_train, y_train = train_df[FEATURES], train_df[TARGET]
+X_val, y_val = val_df[FEATURES], val_df[TARGET]
 X_test, y_test = test_df[FEATURES], test_df[TARGET]
 
-# Handle severe class imbalance
 neg_pos_ratio = (y_train == 0).sum() / max((y_train == 1).sum(), 1)
 
 model = xgb.XGBClassifier(
-    n_estimators=200,
+    n_estimators=500,
     max_depth=6,
-    learning_rate=0.08,
+    learning_rate=0.10,
     scale_pos_weight=neg_pos_ratio,
+    eval_metric="aucpr",
+    early_stopping_rounds=20,
     tree_method="hist",
     n_jobs=4,
-    random_state=42
+    random_state=42,
 )
-model.fit(X_train, y_train)
 
-# 6. Evaluate using PR-AUC
+model.fit(
+    X_train,
+    y_train,
+    eval_set=[(X_val, y_val)],
+    verbose=50,
+)
+
+# 6. Evaluate on completely unseen Test set
 probs = model.predict_proba(X_test)[:, 1]
 pr_auc = average_precision_score(y_test, probs)
-print(f"Test PR-AUC: {pr_auc:.4f}")
-print(classification_report(y_test, (probs > 0.75).astype(int)))
+print(f"\nBest Iteration: {model.best_iteration} | Unseen Test PR-AUC: {pr_auc:.4f}")
+print(classification_report(y_test, (probs > 0.70).astype(int)))
+
 
 # Save raw Booster for ultra-fast (<2ms) single-row inference
 model.get_booster().save_model("models/xgb_fraud.json")
